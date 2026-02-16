@@ -85,6 +85,12 @@ select {
   border-radius: 999px;
 }
 
+.random {
+  align-self: end;
+  background: #1e1b4b;
+  border-color: #4338ca;
+}
+
 .preset-list {
   margin-top: 0.9rem;
   display: flex;

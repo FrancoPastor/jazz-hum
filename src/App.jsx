@@ -61,6 +61,7 @@ function App() {
   )
 
   const score = `${detectedSet.size}/${chord.tones.length}`
+  const allCorrect = detectedSet.size === chord.tones.length
 
   async function playMidiLikeChord() {
     setIsPlaying(true)
@@ -238,6 +239,12 @@ function App() {
         </p>
         <p className="detected">Last detected note: {lastDetected}</p>
         {micError ? <p className="mic-error">{micError}</p> : null}
+
+        {allCorrect ? (
+          <div className="success-banner" role="status" aria-live="polite">
+            🎉 Great job! You hummed all tones correctly.
+          </div>
+        ) : null}
 
         <div className="tones">
           {chord.tones.map((tone) => {

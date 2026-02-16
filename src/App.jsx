@@ -49,6 +49,7 @@ function App() {
     Object.fromEntries(chords.map((c) => [c.id, []])),
   )
   const [lastDetected, setLastDetected] = useState('—')
+  const [micError, setMicError] = useState('')
 
   const audioCtxRef = useRef(null)
   const micRef = useRef({ stream: null, rafId: null, source: null, analyser: null })
@@ -115,8 +116,24 @@ function App() {
 
   async function startListening() {
     if (isListening) return
+    setMicError('')
 
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    const mediaDevices = navigator?.mediaDevices
+    if (!mediaDevices?.getUserMedia) {
+      setMicError(
+        'Microphone API unavailable. Open this app on localhost or HTTPS and allow mic permission.',
+      )
+      return
+    }
+
+    let stream
+    try {
+      stream = await mediaDevices.getUserMedia({ audio: true })
+    } catch (err) {
+      setMicError(`Could not access microphone: ${err?.message ?? 'permission denied'}`)
+      return
+    }
+
     const ctx = audioCtxRef.current ?? new AudioContext()
     audioCtxRef.current = ctx
 
@@ -220,6 +237,7 @@ function App() {
           Target tones: <strong>{chord.tones.join(' • ')}</strong>
         </p>
         <p className="detected">Last detected note: {lastDetected}</p>
+        {micError ? <p className="mic-error">{micError}</p> : null}
 
         <div className="tones">
           {chord.tones.map((tone) => {

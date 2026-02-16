@@ -1,0 +1,169 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  background: #050816;
+  color: #e5e7eb;
+}
+
+.auth-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.auth-card {
+  width: min(420px, 100%);
+  background: #0f172a;
+  border: 1px solid #273449;
+  border-radius: 16px;
+  padding: 1.25rem;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.auth-card label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+input,
+select,
+button {
+  border: 1px solid #334155;
+  background: #111827;
+  color: #f8fafc;
+  border-radius: 10px;
+  padding: 0.55rem 0.7rem;
+}
+
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+button:hover {
+  border-color: #60a5fa;
+}
+
+.google {
+  background: #1e293b;
+}
+
+.shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+}
+
+.sidebar {
+  border-right: 1px solid #1f2a3e;
+  padding: 1rem;
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  background: #0b1222;
+}
+
+.sidebar h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.sidebar button.active {
+  border-color: #60a5fa;
+  background: #1e293b;
+}
+
+.sidebar button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.logout {
+  margin-top: 1rem;
+  background: #2a0d15;
+  border-color: #5c1b2e;
+}
+
+.content {
+  padding: 1rem;
+}
+
+.panel {
+  border: 1px solid #233248;
+  border-radius: 16px;
+  background: #0f172a;
+  padding: 1rem;
+}
+
+.controls,
+.actions {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: end;
+}
+
+.controls label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.random {
+  background: #1f1a48;
+  border-color: #4338ca;
+}
+
+.stop {
+  border-color: #b91c1c;
+}
+
+.tones {
+  margin-top: 1rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.6rem;
+}
+
+.tone {
+  border: 1px solid #32435e;
+  border-radius: 10px;
+  padding: 0.6rem;
+  text-align: center;
+}
+
+.tone span {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.tone.ok {
+  border-color: #16a34a;
+  background: #082f1a;
+}
+
+.success {
+  color: #86efac;
+  font-weight: 700;
+}
+
+.error {
+  color: #fda4af;
+}
+
+.muted {
+  color: #9ca3af;
+}
+
+@media (max-width: 860px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+}

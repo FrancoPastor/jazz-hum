@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PitchDetector } from 'pitchy'
 import './App.css'
 
@@ -21,7 +21,14 @@ const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
 const ROOTS = NOTE_NAMES
 const QUARTER_TONE_TOLERANCE_SEMITONES = 0.5
 
-const TENSION_PRESETS = [
+const THREE_VOICE_PRESETS = [
+  { id: 'major', name: 'Major', intervals: [0, 4, 7] },
+  { id: 'minor', name: 'Minor', intervals: [0, 3, 7] },
+  { id: 'diminished', name: 'Diminished', intervals: [0, 3, 6] },
+  { id: 'augmented', name: 'Augmented', intervals: [0, 4, 8] },
+]
+
+const FOUR_VOICE_PRESETS = [
   { id: 'maj7', name: 'Maj7', intervals: [0, 4, 7, 11] },
   { id: 'min7', name: 'Min7', intervals: [0, 3, 7, 10] },
   { id: '7sharp13', name: '7#13', intervals: [0, 4, 10, 9] },
@@ -107,6 +114,7 @@ function buildChord(root, preset) {
 
 function App() {
   const [root, setRoot] = useState('C')
+  const [voices, setVoices] = useState(4)
   const [presetId, setPresetId] = useState('maj7')
   const [playMode, setPlayMode] = useState('arp-chord')
   const [isListening, setIsListening] = useState(false)
@@ -119,9 +127,14 @@ function App() {
   const micRef = useRef({ stream: null, rafId: null, source: null, analyser: null, hp: null, lp: null })
   const stabilityRef = useRef({ note: null, frames: 0 })
 
+  const availablePresets = useMemo(
+    () => (voices === 3 ? THREE_VOICE_PRESETS : FOUR_VOICE_PRESETS),
+    [voices],
+  )
+
   const preset = useMemo(
-    () => TENSION_PRESETS.find((p) => p.id === presetId) ?? TENSION_PRESETS[0],
-    [presetId],
+    () => availablePresets.find((p) => p.id === presetId) ?? availablePresets[0],
+    [presetId, availablePresets],
   )
   const chord = useMemo(() => buildChord(root, preset), [root, preset])
 
@@ -129,6 +142,12 @@ function App() {
     () => new Set(detectedByChord[chord.id] ?? []),
     [detectedByChord, chord.id],
   )
+
+  useEffect(() => {
+    if (!availablePresets.some((p) => p.id === presetId)) {
+      setPresetId(availablePresets[0].id)
+    }
+  }, [voices, availablePresets, presetId])
 
   const score = `${detectedSet.size}/${chord.tones.length}`
   const allCorrect = detectedSet.size === chord.tones.length
@@ -300,7 +319,7 @@ function App() {
   function pickRandom() {
     stopListening()
     const randomRoot = ROOTS[Math.floor(Math.random() * ROOTS.length)]
-    const randomPreset = TENSION_PRESETS[Math.floor(Math.random() * TENSION_PRESETS.length)]
+    const randomPreset = availablePresets[Math.floor(Math.random() * availablePresets.length)]
     setRoot(randomRoot)
     setPresetId(randomPreset.id)
     setLastDetected('—')
@@ -310,8 +329,8 @@ function App() {
     <main className="app">
       <section className="card hero">
         <p className="eyebrow">Frydryck • Ear Training</p>
-        <h1>Jazz 4-Voice Humming Trainer</h1>
-        <p>Pick a root + tension, play it, then hum each target tone.</p>
+        <h1>Jazz Voicing Humming Trainer</h1>
+        <p>Pick voices (3 or 4), choose root + chord type, play it, then hum each target tone.</p>
       </section>
 
       <section className="card trainer">
@@ -326,9 +345,24 @@ function App() {
           </label>
 
           <label>
-            Tension / quality (8)
+            Voices
+            <select
+              value={voices}
+              onChange={(e) => {
+                stopListening()
+                setLastDetected('—')
+                setVoices(Number(e.target.value))
+              }}
+            >
+              <option value={3}>3 voices</option>
+              <option value={4}>4 voices</option>
+            </select>
+          </label>
+
+          <label>
+            {voices === 3 ? 'Chord type (3-voice)' : 'Tension / quality (4-voice)'}
             <select value={presetId} onChange={(e) => setPresetId(e.target.value)}>
-              {TENSION_PRESETS.map((p) => (
+              {availablePresets.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>

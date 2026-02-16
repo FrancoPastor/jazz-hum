@@ -73,6 +73,14 @@ function findMatchingToneFromPitch(pitch, targetTones) {
   return null
 }
 
+function getRms(samples) {
+  let sum = 0
+  for (let i = 0; i < samples.length; i += 1) {
+    sum += samples[i] * samples[i]
+  }
+  return Math.sqrt(sum / samples.length)
+}
+
 function buildChord(root, preset) {
   const rootIdx = NOTE_INDEX[root]
   const tones = preset.intervals.map((i) => NOTE_NAMES[(rootIdx + i) % 12])
@@ -108,7 +116,8 @@ function App() {
   const [micError, setMicError] = useState('')
 
   const audioCtxRef = useRef(null)
-  const micRef = useRef({ stream: null, rafId: null, source: null, analyser: null })
+  const micRef = useRef({ stream: null, rafId: null, source: null, analyser: null, hp: null, lp: null })
+  const stabilityRef = useRef({ note: null, frames: 0 })
 
   const preset = useMemo(
     () => TENSION_PRESETS.find((p) => p.id === presetId) ?? TENSION_PRESETS[0],
@@ -203,9 +212,20 @@ function App() {
     audioCtxRef.current = ctx
 
     const source = ctx.createMediaStreamSource(stream)
+    const highpass = ctx.createBiquadFilter()
+    highpass.type = 'highpass'
+    highpass.frequency.value = 70
+
+    const lowpass = ctx.createBiquadFilter()
+    lowpass.type = 'lowpass'
+    lowpass.frequency.value = 450
+
     const analyser = ctx.createAnalyser()
     analyser.fftSize = 2048
-    source.connect(analyser)
+
+    source.connect(highpass)
+    highpass.connect(lowpass)
+    lowpass.connect(analyser)
 
     const detector = PitchDetector.forFloat32Array(analyser.fftSize)
     const input = new Float32Array(detector.inputLength)
@@ -214,38 +234,57 @@ function App() {
     const tick = () => {
       analyser.getFloatTimeDomainData(input)
       const [pitch, clarity] = detector.findPitch(input, ctx.sampleRate)
+      const rms = getRms(input)
 
-      if (pitch && clarity > 0.92 && pitch > 70 && pitch < 900) {
+      // Keep mostly sustained humming voice: enough energy, clear pitch, vocal range.
+      if (pitch && clarity > 0.94 && rms > 0.012 && pitch > 70 && pitch < 380) {
         const note = frequencyToNote(pitch)
-        setLastDetected(note)
+        const stable = stabilityRef.current
 
-        const matchedTone = findMatchingToneFromPitch(pitch, chord.tones)
-
-        if (matchedTone) {
-          setDetectedByChord((prev) => {
-            const current = prev[chord.id] ?? []
-            if (current.includes(matchedTone)) return prev
-            return { ...prev, [chord.id]: [...current, matchedTone] }
-          })
+        if (stable.note === note) {
+          stable.frames += 1
         } else {
-          setDetectedByChord((prev) => {
-            const current = prev[chord.id] ?? []
-            if (current.length === 0) return prev
-            return { ...prev, [chord.id]: [] }
-          })
+          stable.note = note
+          stable.frames = 1
         }
+
+        // Require ~3 stable frames before accepting note to reject plosives/clicks.
+        if (stable.frames >= 3) {
+          setLastDetected(note)
+          const matchedTone = findMatchingToneFromPitch(pitch, chord.tones)
+
+          if (matchedTone) {
+            setDetectedByChord((prev) => {
+              const current = prev[chord.id] ?? []
+              if (current.includes(matchedTone)) return prev
+              return { ...prev, [chord.id]: [...current, matchedTone] }
+            })
+          }
+        }
+      } else {
+        stabilityRef.current.note = null
+        stabilityRef.current.frames = 0
       }
 
       micRef.current.rafId = requestAnimationFrame(tick)
     }
 
-    micRef.current = { stream, source, analyser, rafId: requestAnimationFrame(tick) }
+    micRef.current = {
+      stream,
+      source,
+      analyser,
+      hp: highpass,
+      lp: lowpass,
+      rafId: requestAnimationFrame(tick),
+    }
   }
 
   function stopListening() {
     const mic = micRef.current
     if (mic.rafId) cancelAnimationFrame(mic.rafId)
     mic.stream?.getTracks().forEach((t) => t.stop())
+    stabilityRef.current.note = null
+    stabilityRef.current.frames = 0
     setIsListening(false)
   }
 
@@ -314,7 +353,7 @@ function App() {
         </div>
 
         <p className="target">Target tones: <strong>{chord.tones.join(' • ')}</strong></p>
-        <p className="rules">Tolerance is ±¼ tone (50 cents). If you hum a wrong note, progress resets.</p>
+        <p className="rules">Tolerance is ±¼ tone (50 cents). Wrong notes are ignored. Mic is filtered for sustained humming.</p>
         <p className="detected">Last detected note: {lastDetected}</p>
         {micError ? <p className="mic-error">{micError}</p> : null}
 

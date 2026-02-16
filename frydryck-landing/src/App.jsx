@@ -1,32 +1,38 @@
 import { useMemo, useRef, useState } from 'react'
 import { PitchDetector } from 'pitchy'
 import './App.css'
-import { chords } from './data/chords'
 
 const NOTE_INDEX = {
   C: 0,
   'C#': 1,
-  Db: 1,
   D: 2,
   'D#': 3,
-  Eb: 3,
   E: 4,
   F: 5,
   'F#': 6,
-  Gb: 6,
   G: 7,
   'G#': 8,
-  Ab: 8,
   A: 9,
   'A#': 10,
-  Bb: 10,
   B: 11,
 }
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+const ROOTS = NOTE_NAMES
+
+const TENSION_PRESETS = [
+  { id: 'maj7', name: 'Maj7', intervals: [0, 4, 7, 11] },
+  { id: 'min7', name: 'Min7', intervals: [0, 3, 7, 10] },
+  { id: '7sharp13', name: '7#13', intervals: [0, 4, 10, 9] },
+  { id: '11', name: '11', intervals: [0, 5, 7, 10] },
+  { id: 'maj9', name: 'Maj9', intervals: [0, 4, 11, 2] },
+  { id: '13', name: '13', intervals: [0, 4, 10, 9] },
+  { id: 'min11', name: 'Min11', intervals: [0, 3, 5, 10] },
+  { id: '7b9', name: '7b9', intervals: [0, 4, 10, 1] },
+]
 
 function noteToFrequency(note) {
-  const match = note.match(/^([A-G](?:#|b)?)(\d)$/)
+  const match = note.match(/^([A-G](?:#)?)(\d)$/)
   if (!match) return 440
   const [, pitchClass, octaveStr] = match
   const octave = Number(octaveStr)
@@ -41,21 +47,49 @@ function frequencyToNote(freq) {
   return NOTE_NAMES[pitchClass]
 }
 
+function buildChord(root, preset) {
+  const rootIdx = NOTE_INDEX[root]
+  const tones = preset.intervals.map((i) => NOTE_NAMES[(rootIdx + i) % 12])
+
+  let prevMidi = 0
+  const midiLike = preset.intervals.map((i, idx) => {
+    let midi = 12 * 5 + rootIdx + i // C4 = 60 baseline
+    if (idx > 0) {
+      while (midi <= prevMidi) midi += 12
+    }
+    prevMidi = midi
+    const pitchClass = NOTE_NAMES[midi % 12]
+    const octave = Math.floor(midi / 12) - 1
+    return `${pitchClass}${octave}`
+  })
+
+  return {
+    id: `${root}-${preset.id}`,
+    name: `${root} ${preset.name}`,
+    tones,
+    midiLike,
+  }
+}
+
 function App() {
-  const [activeChord, setActiveChord] = useState(0)
+  const [root, setRoot] = useState('C')
+  const [presetId, setPresetId] = useState('maj7')
   const [playMode, setPlayMode] = useState('arp-chord')
   const [isListening, setIsListening] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
-  const [detectedByChord, setDetectedByChord] = useState(() =>
-    Object.fromEntries(chords.map((c) => [c.id, []])),
-  )
+  const [detectedByChord, setDetectedByChord] = useState({})
   const [lastDetected, setLastDetected] = useState('—')
   const [micError, setMicError] = useState('')
 
   const audioCtxRef = useRef(null)
   const micRef = useRef({ stream: null, rafId: null, source: null, analyser: null })
 
-  const chord = chords[activeChord]
+  const preset = useMemo(
+    () => TENSION_PRESETS.find((p) => p.id === presetId) ?? TENSION_PRESETS[0],
+    [presetId],
+  )
+  const chord = useMemo(() => buildChord(root, preset), [root, preset])
+
   const detectedSet = useMemo(
     () => new Set(detectedByChord[chord.id] ?? []),
     [detectedByChord, chord.id],
@@ -67,17 +101,13 @@ function App() {
   function playSingleTone(ctx, note, start, duration = 0.45) {
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
-
     osc.type = 'sine'
     osc.frequency.value = noteToFrequency(note)
-
     gain.gain.setValueAtTime(0.0001, start)
     gain.gain.exponentialRampToValueAtTime(0.2, start + 0.02)
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration - 0.02)
-
     osc.connect(gain)
     gain.connect(ctx.destination)
-
     osc.start(start)
     osc.stop(start + duration)
   }
@@ -131,9 +161,7 @@ function App() {
 
     const mediaDevices = navigator?.mediaDevices
     if (!mediaDevices?.getUserMedia) {
-      setMicError(
-        'Microphone API unavailable. Open this app on localhost or HTTPS and allow mic permission.',
-      )
+      setMicError('Microphone API unavailable. Open this app on localhost or HTTPS and allow mic permission.')
       return
     }
 
@@ -155,7 +183,6 @@ function App() {
 
     const detector = PitchDetector.forFloat32Array(analyser.fftSize)
     const input = new Float32Array(detector.inputLength)
-
     setIsListening(true)
 
     const tick = () => {
@@ -193,33 +220,39 @@ function App() {
     setLastDetected('—')
   }
 
+  function pickRandom() {
+    stopListening()
+    const randomRoot = ROOTS[Math.floor(Math.random() * ROOTS.length)]
+    const randomPreset = TENSION_PRESETS[Math.floor(Math.random() * TENSION_PRESETS.length)]
+    setRoot(randomRoot)
+    setPresetId(randomPreset.id)
+    setLastDetected('—')
+  }
+
   return (
     <main className="app">
       <section className="card hero">
         <p className="eyebrow">Frydryck • Ear Training</p>
         <h1>Jazz 4-Voice Humming Trainer</h1>
-        <p>
-          Two playback modes: <strong>Arpeggio + Chord</strong> or <strong>Just Chord</strong>.
-          Then hum the tones and get instant note-by-note feedback.
-        </p>
+        <p>Pick a root + tension, play it, then hum each target tone.</p>
       </section>
 
       <section className="card trainer">
         <div className="row">
           <label>
-            Chord / tension preset (8)
-            <select
-              value={activeChord}
-              onChange={(e) => {
-                stopListening()
-                setLastDetected('—')
-                setActiveChord(Number(e.target.value))
-              }}
-            >
-              {chords.map((c, i) => (
-                <option key={c.id} value={i}>
-                  {c.name}
-                </option>
+            Tone (12)
+            <select value={root} onChange={(e) => setRoot(e.target.value)}>
+              {ROOTS.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Tension / quality (8)
+            <select value={presetId} onChange={(e) => setPresetId(e.target.value)}>
+              {TENSION_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
           </label>
@@ -232,53 +265,26 @@ function App() {
             </select>
           </label>
 
+          <button className="random" onClick={pickRandom}>🎲 Random</button>
           <div className="score">Correct: {score}</div>
         </div>
 
-        <div className="preset-list" aria-label="Available chord tensions">
-          {chords.map((c, i) => (
-            <button
-              key={c.id}
-              className={`chip ${i === activeChord ? 'active' : ''}`}
-              onClick={() => {
-                stopListening()
-                setLastDetected('—')
-                setActiveChord(i)
-              }}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-
         <div className="actions">
-          <button onClick={playMidiLikeChord} disabled={isPlaying}>
-            {isPlaying ? 'Playing...' : '▶ Play'}
-          </button>
+          <button onClick={playMidiLikeChord} disabled={isPlaying}>{isPlaying ? 'Playing...' : `▶ Play ${chord.name}`}</button>
           {!isListening ? (
-            <button className="mic" onClick={startListening}>
-              🎤 Start Mic
-            </button>
+            <button className="mic" onClick={startListening}>🎤 Start Mic</button>
           ) : (
-            <button className="mic active" onClick={stopListening}>
-              ⏹ Stop Mic
-            </button>
+            <button className="mic active" onClick={stopListening}>⏹ Stop Mic</button>
           )}
-          <button className="ghost" onClick={resetCurrent}>
-            Reset
-          </button>
+          <button className="ghost" onClick={resetCurrent}>Reset</button>
         </div>
 
-        <p className="target">
-          Target tones: <strong>{chord.tones.join(' • ')}</strong>
-        </p>
+        <p className="target">Target tones: <strong>{chord.tones.join(' • ')}</strong></p>
         <p className="detected">Last detected note: {lastDetected}</p>
         {micError ? <p className="mic-error">{micError}</p> : null}
 
         {allCorrect ? (
-          <div className="success-banner" role="status" aria-live="polite">
-            🎉 Great job! You hummed all tones correctly.
-          </div>
+          <div className="success-banner" role="status" aria-live="polite">🎉 Great job! You hummed all tones correctly.</div>
         ) : null}
 
         <div className="tones">

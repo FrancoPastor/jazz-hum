@@ -256,7 +256,11 @@ function App() {
           if (matchedTone) {
             setDetectedByChord((prev) => {
               const current = prev[chord.id] ?? []
-              if (current.includes(matchedTone)) return prev
+              const nextExpectedTone = chord.tones[current.length]
+
+              // Only accept tones in ascending voicing order (lowest -> highest).
+              if (matchedTone !== nextExpectedTone) return prev
+
               return { ...prev, [chord.id]: [...current, matchedTone] }
             })
           }
@@ -353,7 +357,7 @@ function App() {
         </div>
 
         <p className="target">Target tones: <strong>{chord.tones.join(' • ')}</strong></p>
-        <p className="rules">Tolerance is ±¼ tone (50 cents). Wrong notes are ignored. Mic is filtered for sustained humming.</p>
+        <p className="rules">Tolerance is ±¼ tone (50 cents). Hum in voicing order from lowest to highest—higher tones count only after all lower tones are correct.</p>
         <p className="detected">Last detected note: {lastDetected}</p>
         {micError ? <p className="mic-error">{micError}</p> : null}
 

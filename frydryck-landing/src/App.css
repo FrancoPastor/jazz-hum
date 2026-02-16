@@ -130,6 +130,12 @@ button.ghost {
   color: #cbd5e1;
 }
 
+.mic-error {
+  margin: 0.7rem 0 0;
+  color: #fda4af;
+  font-weight: 600;
+}
+
 .tones {
   margin-top: 1rem;
   display: grid;

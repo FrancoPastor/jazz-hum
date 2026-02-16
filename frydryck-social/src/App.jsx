@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PitchDetector } from 'pitchy'
 import './App.css'
+import { supabase, supabaseEnabled } from './lib/supabase'
 
 const NOTE_INDEX = {
   C: 0,
@@ -99,21 +100,55 @@ function buildChord(root, preset) {
   }
 }
 
-function LoginScreen({ onLogin }) {
+function LoginScreen() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  function submit(e) {
+  async function loginWithEmail(e) {
     e.preventDefault()
-    if (!email || !password) return
-    onLogin(email)
+    setError('')
+    setBusy(true)
+
+    const { error: loginError } = await supabase.auth.signInWithPassword({ email, password })
+    setBusy(false)
+
+    if (loginError) {
+      setError(loginError.message)
+    }
+  }
+
+  async function signUpWithEmail() {
+    setError('')
+    setBusy(true)
+    const { error: signupError } = await supabase.auth.signUp({ email, password })
+    setBusy(false)
+
+    if (signupError) setError(signupError.message)
+    else setError('Signup successful. Check your email to confirm, then log in.')
+  }
+
+  async function loginWithGoogle() {
+    setError('')
+    const { error: googleError } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    })
+    if (googleError) setError(googleError.message)
   }
 
   return (
     <div className="auth-wrap">
-      <form className="auth-card" onSubmit={submit}>
+      <form className="auth-card" onSubmit={loginWithEmail}>
         <h1>Frydryck Social</h1>
-        <p>Log in to access sections. Current section: Jazz Humming.</p>
+        <p>Log in with email or Google to access sections.</p>
+
+        {!supabaseEnabled ? (
+          <p className="error">
+            Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env
+          </p>
+        ) : null}
 
         <label>
           Email
@@ -125,19 +160,22 @@ function LoginScreen({ onLogin }) {
           <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required />
         </label>
 
-        <button type="submit">Login with Email</button>
+        <button type="submit" disabled={!supabaseEnabled || busy}>Login with Email</button>
+
+        <button type="button" onClick={signUpWithEmail} disabled={!supabaseEnabled || busy}>
+          Sign Up with Email
+        </button>
 
         <button
           type="button"
           className="google"
-          onClick={() => onLogin('google-user@placeholder.com')}
+          onClick={loginWithGoogle}
+          disabled={!supabaseEnabled || busy}
         >
           Continue with Google
         </button>
 
-        <small>
-          Google login is currently UI-only placeholder. I can wire Firebase Auth next.
-        </small>
+        {error ? <small className="error">{error}</small> : null}
       </form>
     </div>
   )
@@ -378,22 +416,41 @@ function JazzSection() {
 }
 
 function App() {
-  const [user, setUser] = useState(null)
+  const [session, setSession] = useState(null)
   const [section, setSection] = useState('jazz')
 
-  if (!user) return <LoginScreen onLogin={setUser} />
+  useEffect(() => {
+    if (!supabaseEnabled) return
+
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session ?? null)
+    })
+
+    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession)
+    })
+
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  async function logout() {
+    if (!supabaseEnabled) return
+    await supabase.auth.signOut()
+  }
+
+  if (!session) return <LoginScreen />
 
   return (
     <main className="shell">
       <aside className="sidebar">
         <h1>Frydryck Social</h1>
-        <p className="muted">{user}</p>
+        <p className="muted">{session.user.email}</p>
 
         <button className={section === 'jazz' ? 'active' : ''} onClick={() => setSection('jazz')}>
           🎵 Jazz Humming
         </button>
         <button disabled>🧪 More sections soon</button>
-        <button className="logout" onClick={() => setUser(null)}>Logout</button>
+        <button className="logout" onClick={logout}>Logout</button>
       </aside>
 
       <div className="content">{section === 'jazz' ? <JazzSection /> : null}</div>

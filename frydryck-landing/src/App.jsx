@@ -39,6 +39,12 @@ const FOUR_VOICE_PRESETS = [
   { id: '7b9', name: '7b9', intervals: [0, 4, 10, 1] },
 ]
 
+const ADVANCED_VOICINGS = [
+  { id: 'maj13', name: 'Maj13', intervals: [0, 4, 7, 11, 2, 9] },
+  { id: 'm11b13', name: 'm11b13', intervals: [0, 3, 7, 10, 5, 8] },
+  { id: '13b9', name: '13b9', intervals: [0, 4, 7, 10, 1, 9] },
+]
+
 function noteToFrequency(note) {
   const match = note.match(/^([A-G](?:#)?)(\d)$/)
   if (!match) return 440
@@ -152,6 +158,10 @@ const I18N = {
     i2: 'Chord playback only (no arpeggios)',
     a1: 'Root note only (hum the tensions)',
     a2: '5+ voice voicings',
+    startLevel: 'Start',
+    backToLevels: 'Back to levels',
+    nextChallenge: 'Next challenge',
+    studentModeTitle: 'Student Practice',
   },
   es: {
     title: 'Entrenador de Entonación de Voicings Jazz',
@@ -192,6 +202,10 @@ const I18N = {
     i2: 'Solo acordes (sin arpegios)',
     a1: 'Solo nota raíz (cantar tensiones)',
     a2: 'Voicings de 5+ voces',
+    startLevel: 'Empezar',
+    backToLevels: 'Volver a niveles',
+    nextChallenge: 'Siguiente reto',
+    studentModeTitle: 'Práctica de Estudiantes',
   },
 }
 
@@ -199,6 +213,7 @@ function App() {
   const [lang, setLang] = useState('en')
   const t = I18N[lang]
   const [section, setSection] = useState('demo')
+  const [studentLevel, setStudentLevel] = useState(null)
   const [root, setRoot] = useState('C')
   const [voices, setVoices] = useState(4)
   const [presetId, setPresetId] = useState('maj7')
@@ -213,10 +228,14 @@ function App() {
   const micRef = useRef({ stream: null, rafId: null, source: null, analyser: null, hp: null, lp: null })
   const stabilityRef = useRef({ note: null, frames: 0 })
 
-  const availablePresets = useMemo(
-    () => (voices === 3 ? THREE_VOICE_PRESETS : FOUR_VOICE_PRESETS),
-    [voices],
-  )
+  const inStudentTraining = section === 'students' && Boolean(studentLevel)
+
+  const availablePresets = useMemo(() => {
+    if (inStudentTraining && studentLevel === 'advanced') return ADVANCED_VOICINGS
+    if (inStudentTraining && studentLevel === 'beginner') return THREE_VOICE_PRESETS
+    if (inStudentTraining && studentLevel === 'intermediate') return FOUR_VOICE_PRESETS
+    return voices === 3 ? THREE_VOICE_PRESETS : FOUR_VOICE_PRESETS
+  }, [voices, inStudentTraining, studentLevel])
 
   const preset = useMemo(
     () => availablePresets.find((p) => p.id === presetId) ?? availablePresets[0],
@@ -235,8 +254,28 @@ function App() {
     }
   }, [voices, availablePresets, presetId])
 
-  const score = `${detectedSet.size}/${chord.tones.length}`
-  const allCorrect = detectedSet.size === chord.tones.length
+  useEffect(() => {
+    if (!inStudentTraining) return
+
+    if (studentLevel === 'beginner') {
+      setVoices(3)
+      setPlayMode('arp-chord')
+    } else if (studentLevel === 'intermediate') {
+      setVoices(4)
+      setPlayMode('just-chord')
+    } else if (studentLevel === 'advanced') {
+      setVoices(6)
+      setPlayMode('just-chord')
+    }
+  }, [inStudentTraining, studentLevel])
+
+  const validationTones = useMemo(() => {
+    if (inStudentTraining && studentLevel === 'advanced') return chord.tones.slice(1)
+    return chord.tones
+  }, [inStudentTraining, studentLevel, chord.tones])
+
+  const score = `${detectedSet.size}/${validationTones.length}`
+  const allCorrect = detectedSet.size === validationTones.length
 
   function playSingleTone(ctx, note, start, duration = 0.45) {
     const osc = ctx.createOscillator()
@@ -274,6 +313,13 @@ function App() {
     try {
       const ctx = audioCtxRef.current ?? new AudioContext()
       audioCtxRef.current = ctx
+
+      if (inStudentTraining && studentLevel === 'advanced') {
+        const start = ctx.currentTime + 0.05
+        playSingleTone(ctx, chord.midiLike[0], start, 2)
+        setTimeout(() => setIsPlaying(false), 2100)
+        return
+      }
 
       if (playMode === 'just-chord') {
         const start = ctx.currentTime + 0.05
@@ -356,12 +402,12 @@ function App() {
         // Require ~3 stable frames before accepting note to reject plosives/clicks.
         if (stable.frames >= 3) {
           setLastDetected(note)
-          const matchedTone = findMatchingToneFromPitch(pitch, chord.tones)
+          const matchedTone = findMatchingToneFromPitch(pitch, validationTones)
 
           if (matchedTone) {
             setDetectedByChord((prev) => {
               const current = prev[chord.id] ?? []
-              const nextExpectedTone = chord.tones[current.length]
+              const nextExpectedTone = validationTones[current.length]
 
               // Only accept tones in ascending voicing order (lowest -> highest).
               if (matchedTone !== nextExpectedTone) return prev
@@ -409,6 +455,30 @@ function App() {
     setRoot(randomRoot)
     setPresetId(randomPreset.id)
     setLastDetected('—')
+    setDetectedByChord((prev) => ({ ...prev, [`${randomRoot}-${randomPreset.id}`]: [] }))
+  }
+
+  function startStudentLevel(level) {
+    setStudentLevel(level)
+    stopListening()
+    setLastDetected('—')
+
+    if (level === 'beginner') setVoices(3)
+    if (level === 'intermediate') setVoices(4)
+    if (level === 'advanced') setVoices(6)
+
+    const presets =
+      level === 'beginner'
+        ? THREE_VOICE_PRESETS
+        : level === 'intermediate'
+          ? FOUR_VOICE_PRESETS
+          : ADVANCED_VOICINGS
+
+    const randomRoot = ROOTS[Math.floor(Math.random() * ROOTS.length)]
+    const randomPreset = presets[Math.floor(Math.random() * presets.length)]
+    setRoot(randomRoot)
+    setPresetId(randomPreset.id)
+    setDetectedByChord((prev) => ({ ...prev, [`${randomRoot}-${randomPreset.id}`]: [] }))
   }
 
   return (
@@ -422,16 +492,31 @@ function App() {
       <section className="card trainer section-switcher">
         <button
           className={section === 'demo' ? 'tab active' : 'tab'}
-          onClick={() => setSection('demo')}
+          onClick={() => {
+            stopListening()
+            setStudentLevel(null)
+            setSection('demo')
+          }}
         >
           {t.demo}
         </button>
         <button
           className={section === 'students' ? 'tab active' : 'tab'}
-          onClick={() => setSection('students')}
+          onClick={() => {
+            stopListening()
+            setSection('students')
+          }}
         >
           {t.students}
         </button>
+
+        <label className="lang-switch">
+          {t.language}
+          <select value={lang} onChange={(e) => setLang(e.target.value)}>
+            <option value="en">{t.english}</option>
+            <option value="es">{t.spanish}</option>
+          </select>
+        </label>
       </section>
 
       {section === 'demo' ? (
@@ -478,13 +563,7 @@ function App() {
             </select>
           </label>
 
-          <label>
-            {t.language}
-            <select value={lang} onChange={(e) => setLang(e.target.value)}>
-              <option value="en">{t.english}</option>
-              <option value="es">{t.spanish}</option>
-            </select>
-          </label>
+          {/* language switch moved to section header */}
 
           <button className="random" onClick={pickRandom}>🎲 {t.random}</button>
           <div className="score">{t.correct}: {score}</div>
@@ -524,30 +603,72 @@ function App() {
       ) : (
       <section className="card trainer">
         <h2>{t.studentsTitle}</h2>
-        <div className="levels-grid">
-          <article className="level-card">
-            <h3>{t.beginner}</h3>
-            <ul>
-              <li>{t.b1}</li>
-            </ul>
-          </article>
 
-          <article className="level-card">
-            <h3>{t.intermediate}</h3>
-            <ul>
-              <li>{t.i1}</li>
-              <li>{t.i2}</li>
-            </ul>
-          </article>
+        {!studentLevel ? (
+          <div className="levels-grid">
+            <article className="level-card">
+              <h3>{t.beginner}</h3>
+              <ul>
+                <li>{t.b1}</li>
+              </ul>
+              <button onClick={() => startStudentLevel('beginner')}>{t.startLevel}</button>
+            </article>
 
-          <article className="level-card">
-            <h3>{t.advanced}</h3>
-            <ul>
-              <li>{t.a1}</li>
-              <li>{t.a2}</li>
-            </ul>
-          </article>
-        </div>
+            <article className="level-card">
+              <h3>{t.intermediate}</h3>
+              <ul>
+                <li>{t.i1}</li>
+                <li>{t.i2}</li>
+              </ul>
+              <button onClick={() => startStudentLevel('intermediate')}>{t.startLevel}</button>
+            </article>
+
+            <article className="level-card">
+              <h3>{t.advanced}</h3>
+              <ul>
+                <li>{t.a1}</li>
+                <li>{t.a2}</li>
+              </ul>
+              <button onClick={() => startStudentLevel('advanced')}>{t.startLevel}</button>
+            </article>
+          </div>
+        ) : (
+          <>
+            <p className="detected"><strong>{t.studentModeTitle}:</strong> {studentLevel === 'beginner' ? t.beginner : studentLevel === 'intermediate' ? t.intermediate : t.advanced}</p>
+            <p className="target">{t.targetTones}: <strong>{validationTones.join(' • ')}</strong></p>
+            <p className="rules">{t.rules}</p>
+            <p className="detected">{t.lastDetected}: {lastDetected}</p>
+            {micError ? <p className="mic-error">{micError}</p> : null}
+
+            <div className="actions">
+              <button onClick={playMidiLikeChord} disabled={isPlaying}>{isPlaying ? t.playing : `▶ ${t.play} ${chord.name}`}</button>
+              {!isListening ? (
+                <button className="mic" onClick={startListening}>🎤 {t.startMic}</button>
+              ) : (
+                <button className="mic active" onClick={stopListening}>⏹ {t.stopMic}</button>
+              )}
+              <button className="ghost" onClick={pickRandom}>{t.nextChallenge}</button>
+              <button className="ghost" onClick={() => { stopListening(); setStudentLevel(null) }}>{t.backToLevels}</button>
+              <div className="score">{t.correct}: {score}</div>
+            </div>
+
+            {allCorrect ? (
+              <div className="success-banner" role="status" aria-live="polite">🎉 {t.success}</div>
+            ) : null}
+
+            <div className="tones">
+              {validationTones.map((tone) => {
+                const ok = detectedSet.has(tone)
+                return (
+                  <div key={tone} className={`tone ${ok ? 'ok' : ''}`}>
+                    <span>{tone}</span>
+                    <small>{ok ? t.correctMark : t.pending}</small>
+                  </div>
+                )
+              })}
+            </div>
+          </>
+        )}
       </section>
       )}
     </main>

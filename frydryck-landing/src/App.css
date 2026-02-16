@@ -55,6 +55,16 @@
 .section-switcher {
   display: flex;
   gap: 0.6rem;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.lang-switch {
+  margin-left: auto;
+  display: grid;
+  gap: 0.3rem;
+  color: #bfdbfe;
+  font-weight: 600;
 }
 
 .tab {
@@ -213,6 +223,10 @@ button.ghost {
   margin: 0;
   padding-left: 1rem;
   color: #cbd5e1;
+}
+
+.level-card button {
+  margin-top: 0.8rem;
 }
 
 .tones {

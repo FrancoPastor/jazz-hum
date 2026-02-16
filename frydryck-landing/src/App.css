@@ -136,6 +136,16 @@ button.ghost {
   font-weight: 600;
 }
 
+.success-banner {
+  margin-top: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  border: 1px solid #22c55e;
+  background: rgba(20, 83, 45, 0.35);
+  color: #bbf7d0;
+  font-weight: 700;
+}
+
 .tones {
   margin-top: 1rem;
   display: grid;

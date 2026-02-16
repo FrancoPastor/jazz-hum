@@ -141,6 +141,10 @@ const I18N = {
     language: 'Language',
     english: 'English',
     spanish: 'Español',
+    demo: 'Demo',
+    students: 'Students',
+    studentsTitle: 'Students',
+    studentsText: 'Student management section coming next. Use Demo to practice voicings now.',
   },
   es: {
     title: 'Entrenador de Entonación de Voicings Jazz',
@@ -170,12 +174,17 @@ const I18N = {
     language: 'Idioma',
     english: 'English',
     spanish: 'Español',
+    demo: 'Demo',
+    students: 'Estudiantes',
+    studentsTitle: 'Estudiantes',
+    studentsText: 'La sección de estudiantes viene después. Usa Demo para practicar voicings por ahora.',
   },
 }
 
 function App() {
   const [lang, setLang] = useState('en')
   const t = I18N[lang]
+  const [section, setSection] = useState('demo')
   const [root, setRoot] = useState('C')
   const [voices, setVoices] = useState(4)
   const [presetId, setPresetId] = useState('maj7')
@@ -396,6 +405,22 @@ function App() {
         <p>{t.subtitle}</p>
       </section>
 
+      <section className="card trainer section-switcher">
+        <button
+          className={section === 'demo' ? 'tab active' : 'tab'}
+          onClick={() => setSection('demo')}
+        >
+          {t.demo}
+        </button>
+        <button
+          className={section === 'students' ? 'tab active' : 'tab'}
+          onClick={() => setSection('students')}
+        >
+          {t.students}
+        </button>
+      </section>
+
+      {section === 'demo' ? (
       <section className="card trainer">
         <div className="row">
           <label>
@@ -482,6 +507,12 @@ function App() {
           })}
         </div>
       </section>
+      ) : (
+      <section className="card trainer">
+        <h2>{t.studentsTitle}</h2>
+        <p className="detected">{t.studentsText}</p>
+      </section>
+      )}
     </main>
   )
 }

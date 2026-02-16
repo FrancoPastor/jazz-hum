@@ -43,6 +43,7 @@ function frequencyToNote(freq) {
 
 function App() {
   const [activeChord, setActiveChord] = useState(0)
+  const [playMode, setPlayMode] = useState('arp-chord')
   const [isListening, setIsListening] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
   const [detectedByChord, setDetectedByChord] = useState(() =>
@@ -63,52 +64,61 @@ function App() {
   const score = `${detectedSet.size}/${chord.tones.length}`
   const allCorrect = detectedSet.size === chord.tones.length
 
+  function playSingleTone(ctx, note, start, duration = 0.45) {
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+
+    osc.type = 'sine'
+    osc.frequency.value = noteToFrequency(note)
+
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.exponentialRampToValueAtTime(0.2, start + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration - 0.02)
+
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+
+    osc.start(start)
+    osc.stop(start + duration)
+  }
+
+  function playFullChord(ctx, notes, start, duration = 2) {
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.exponentialRampToValueAtTime(0.18, start + 0.03)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration - 0.05)
+    gain.connect(ctx.destination)
+
+    notes.forEach((note) => {
+      const osc = ctx.createOscillator()
+      osc.type = 'triangle'
+      osc.frequency.value = noteToFrequency(note)
+      osc.connect(gain)
+      osc.start(start)
+      osc.stop(start + duration)
+    })
+  }
+
   async function playMidiLikeChord() {
     setIsPlaying(true)
     try {
       const ctx = audioCtxRef.current ?? new AudioContext()
       audioCtxRef.current = ctx
 
+      if (playMode === 'just-chord') {
+        const start = ctx.currentTime + 0.05
+        playFullChord(ctx, chord.midiLike, start, 2)
+        setTimeout(() => setIsPlaying(false), 2100)
+        return
+      }
+
       let time = ctx.currentTime + 0.05
-
       chord.midiLike.forEach((note) => {
-        const osc = ctx.createOscillator()
-        const gain = ctx.createGain()
-
-        osc.type = 'sine'
-        osc.frequency.value = noteToFrequency(note)
-
-        gain.gain.setValueAtTime(0.0001, time)
-        gain.gain.exponentialRampToValueAtTime(0.2, time + 0.02)
-        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.42)
-
-        osc.connect(gain)
-        gain.connect(ctx.destination)
-
-        osc.start(time)
-        osc.stop(time + 0.44)
-
+        playSingleTone(ctx, note, time, 0.44)
         time += 0.45
       })
 
-      const block = ctx.createOscillator()
-      const block2 = ctx.createOscillator()
-      const blockGain = ctx.createGain()
-      block.type = 'triangle'
-      block2.type = 'triangle'
-      block.frequency.value = noteToFrequency(chord.midiLike[0])
-      block2.frequency.value = noteToFrequency(chord.midiLike[2])
-      blockGain.gain.setValueAtTime(0.0001, time)
-      blockGain.gain.exponentialRampToValueAtTime(0.18, time + 0.02)
-      blockGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.85)
-      block.connect(blockGain)
-      block2.connect(blockGain)
-      blockGain.connect(ctx.destination)
-      block.start(time)
-      block2.start(time)
-      block.stop(time + 0.9)
-      block2.stop(time + 0.9)
-
+      playFullChord(ctx, chord.midiLike, time, 1)
       setTimeout(() => setIsPlaying(false), 1200 + chord.midiLike.length * 450)
     } catch {
       setIsPlaying(false)
@@ -189,15 +199,15 @@ function App() {
         <p className="eyebrow">Frydryck • Ear Training</p>
         <h1>Jazz 4-Voice Humming Trainer</h1>
         <p>
-          Play each chord voicing, hum the tones, and get instant feedback on which
-          notes you hit correctly.
+          Two playback modes: <strong>Arpeggio + Chord</strong> or <strong>Just Chord</strong>.
+          Then hum the tones and get instant note-by-note feedback.
         </p>
       </section>
 
       <section className="card trainer">
         <div className="row">
           <label>
-            Chord voicing
+            Chord / tension preset (8)
             <select
               value={activeChord}
               onChange={(e) => {
@@ -213,12 +223,37 @@ function App() {
               ))}
             </select>
           </label>
+
+          <label>
+            Playback mode
+            <select value={playMode} onChange={(e) => setPlayMode(e.target.value)}>
+              <option value="arp-chord">Arpeggio + Chord</option>
+              <option value="just-chord">Just Chord (2s)</option>
+            </select>
+          </label>
+
           <div className="score">Correct: {score}</div>
+        </div>
+
+        <div className="preset-list" aria-label="Available chord tensions">
+          {chords.map((c, i) => (
+            <button
+              key={c.id}
+              className={`chip ${i === activeChord ? 'active' : ''}`}
+              onClick={() => {
+                stopListening()
+                setLastDetected('—')
+                setActiveChord(i)
+              }}
+            >
+              {c.name}
+            </button>
+          ))}
         </div>
 
         <div className="actions">
           <button onClick={playMidiLikeChord} disabled={isPlaying}>
-            {isPlaying ? 'Playing...' : '▶ Play MIDI'}
+            {isPlaying ? 'Playing...' : '▶ Play'}
           </button>
           {!isListening ? (
             <button className="mic" onClick={startListening}>

@@ -19,6 +19,7 @@ const NOTE_INDEX = {
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const ROOTS = NOTE_NAMES
+const QUARTER_TONE_TOLERANCE_SEMITONES = 0.5
 
 const TENSION_PRESETS = [
   { id: 'maj7', name: 'Maj7', intervals: [0, 4, 7, 11] },
@@ -45,6 +46,31 @@ function frequencyToNote(freq) {
   const midi = Math.round(69 + 12 * Math.log2(freq / 440))
   const pitchClass = ((midi % 12) + 12) % 12
   return NOTE_NAMES[pitchClass]
+}
+
+function midiFromFrequency(freq) {
+  return 69 + 12 * Math.log2(freq / 440)
+}
+
+function semitoneDistanceToPitchClass(midiValue, pitchClassIndex) {
+  const raw = ((midiValue - pitchClassIndex + 6) % 12 + 12) % 12 - 6
+  return Math.abs(raw)
+}
+
+function findMatchingToneFromPitch(pitch, targetTones) {
+  const midiValue = midiFromFrequency(pitch)
+
+  for (const tone of targetTones) {
+    const pitchClassIndex = NOTE_INDEX[tone]
+    if (pitchClassIndex === undefined) continue
+
+    const distance = semitoneDistanceToPitchClass(midiValue, pitchClassIndex)
+    if (distance <= QUARTER_TONE_TOLERANCE_SEMITONES) {
+      return tone
+    }
+  }
+
+  return null
 }
 
 function buildChord(root, preset) {
@@ -193,11 +219,19 @@ function App() {
         const note = frequencyToNote(pitch)
         setLastDetected(note)
 
-        if (chord.tones.includes(note)) {
+        const matchedTone = findMatchingToneFromPitch(pitch, chord.tones)
+
+        if (matchedTone) {
           setDetectedByChord((prev) => {
             const current = prev[chord.id] ?? []
-            if (current.includes(note)) return prev
-            return { ...prev, [chord.id]: [...current, note] }
+            if (current.includes(matchedTone)) return prev
+            return { ...prev, [chord.id]: [...current, matchedTone] }
+          })
+        } else {
+          setDetectedByChord((prev) => {
+            const current = prev[chord.id] ?? []
+            if (current.length === 0) return prev
+            return { ...prev, [chord.id]: [] }
           })
         }
       }
@@ -280,6 +314,7 @@ function App() {
         </div>
 
         <p className="target">Target tones: <strong>{chord.tones.join(' • ')}</strong></p>
+        <p className="rules">Tolerance is ±¼ tone (50 cents). If you hum a wrong note, progress resets.</p>
         <p className="detected">Last detected note: {lastDetected}</p>
         {micError ? <p className="mic-error">{micError}</p> : null}
 

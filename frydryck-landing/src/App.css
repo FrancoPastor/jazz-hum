@@ -155,6 +155,12 @@ button.ghost {
   color: #cbd5e1;
 }
 
+.rules {
+  margin: 0.45rem 0 0;
+  color: #fcd34d;
+  font-size: 0.92rem;
+}
+
 .mic-error {
   margin: 0.7rem 0 0;
   color: #fda4af;

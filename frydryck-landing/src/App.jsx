@@ -143,8 +143,15 @@ const I18N = {
     spanish: 'Español',
     demo: 'Demo',
     students: 'Students',
-    studentsTitle: 'Students',
-    studentsText: 'Student management section coming next. Use Demo to practice voicings now.',
+    studentsTitle: 'Students Program',
+    beginner: 'Beginner',
+    intermediate: 'Intermediate',
+    advanced: 'Advanced',
+    b1: '3-voice chords (maj, min, dim, aug)',
+    i1: '4-voice jazz tensions',
+    i2: 'Chord playback only (no arpeggios)',
+    a1: 'Root note only (hum the tensions)',
+    a2: '5+ voice voicings',
   },
   es: {
     title: 'Entrenador de Entonación de Voicings Jazz',
@@ -176,8 +183,15 @@ const I18N = {
     spanish: 'Español',
     demo: 'Demo',
     students: 'Estudiantes',
-    studentsTitle: 'Estudiantes',
-    studentsText: 'La sección de estudiantes viene después. Usa Demo para practicar voicings por ahora.',
+    studentsTitle: 'Programa de Estudiantes',
+    beginner: 'Principiante',
+    intermediate: 'Intermedio',
+    advanced: 'Avanzado',
+    b1: 'Acordes de 3 voces (maj, min, dim, aug)',
+    i1: 'Tensiones jazz de 4 voces',
+    i2: 'Solo acordes (sin arpegios)',
+    a1: 'Solo nota raíz (cantar tensiones)',
+    a2: 'Voicings de 5+ voces',
   },
 }
 
@@ -510,7 +524,30 @@ function App() {
       ) : (
       <section className="card trainer">
         <h2>{t.studentsTitle}</h2>
-        <p className="detected">{t.studentsText}</p>
+        <div className="levels-grid">
+          <article className="level-card">
+            <h3>{t.beginner}</h3>
+            <ul>
+              <li>{t.b1}</li>
+            </ul>
+          </article>
+
+          <article className="level-card">
+            <h3>{t.intermediate}</h3>
+            <ul>
+              <li>{t.i1}</li>
+              <li>{t.i2}</li>
+            </ul>
+          </article>
+
+          <article className="level-card">
+            <h3>{t.advanced}</h3>
+            <ul>
+              <li>{t.a1}</li>
+              <li>{t.a2}</li>
+            </ul>
+          </article>
+        </div>
       </section>
       )}
     </main>

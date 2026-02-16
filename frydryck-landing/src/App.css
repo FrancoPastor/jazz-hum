@@ -191,6 +191,30 @@ button.ghost {
   font-weight: 700;
 }
 
+.levels-grid {
+  margin-top: 1rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.8rem;
+}
+
+.level-card {
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.7);
+  padding: 0.9rem;
+}
+
+.level-card h3 {
+  margin: 0 0 0.5rem;
+}
+
+.level-card ul {
+  margin: 0;
+  padding-left: 1rem;
+  color: #cbd5e1;
+}
+
 .tones {
   margin-top: 1rem;
   display: grid;

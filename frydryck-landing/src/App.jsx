@@ -112,7 +112,70 @@ function buildChord(root, preset) {
   }
 }
 
+const I18N = {
+  en: {
+    title: 'Jazz Voicing Humming Trainer',
+    subtitle: 'Pick voices (3 or 4), choose root + chord type, play it, then hum each target tone.',
+    tone: 'Tone (12)',
+    voices: 'Voices',
+    voices3: '3 voices',
+    voices4: '4 voices',
+    chordType3: 'Chord type (3-voice)',
+    chordType4: 'Tension / quality (4-voice)',
+    playbackMode: 'Playback mode',
+    arpChord: 'Arpeggio + Chord',
+    justChord: 'Just Chord (2s)',
+    random: 'Random',
+    correct: 'Correct',
+    play: 'Play',
+    playing: 'Playing...',
+    startMic: 'Start Mic',
+    stopMic: 'Stop Mic',
+    reset: 'Reset',
+    targetTones: 'Target tones',
+    rules: 'Tolerance is ±¼ tone (50 cents). Hum in voicing order from lowest to highest—higher tones count only after all lower tones are correct.',
+    lastDetected: 'Last detected note',
+    success: 'Great job! You hummed all tones correctly.',
+    pending: 'pending',
+    correctMark: '✓ correct',
+    language: 'Language',
+    english: 'English',
+    spanish: 'Español',
+  },
+  es: {
+    title: 'Entrenador de Entonación de Voicings Jazz',
+    subtitle: 'Elige 3 o 4 voces, selecciona tónica + tipo de acorde, reprodúcelo y luego canta cada nota.',
+    tone: 'Tónica (12)',
+    voices: 'Voces',
+    voices3: '3 voces',
+    voices4: '4 voces',
+    chordType3: 'Tipo de acorde (3 voces)',
+    chordType4: 'Tensión / cualidad (4 voces)',
+    playbackMode: 'Modo de reproducción',
+    arpChord: 'Arpegio + Acorde',
+    justChord: 'Solo Acorde (2s)',
+    random: 'Aleatorio',
+    correct: 'Correctas',
+    play: 'Reproducir',
+    playing: 'Reproduciendo...',
+    startMic: 'Iniciar Mic',
+    stopMic: 'Detener Mic',
+    reset: 'Reiniciar',
+    targetTones: 'Notas objetivo',
+    rules: 'La tolerancia es ±¼ de tono (50 cents). Canta en orden de voicing de grave a agudo: las notas agudas cuentan solo después de acertar las graves.',
+    lastDetected: 'Última nota detectada',
+    success: '¡Excelente! Cantaste todas las notas correctamente.',
+    pending: 'pendiente',
+    correctMark: '✓ correcta',
+    language: 'Idioma',
+    english: 'English',
+    spanish: 'Español',
+  },
+}
+
 function App() {
+  const [lang, setLang] = useState('en')
+  const t = I18N[lang]
   const [root, setRoot] = useState('C')
   const [voices, setVoices] = useState(4)
   const [presetId, setPresetId] = useState('maj7')
@@ -329,14 +392,14 @@ function App() {
     <main className="app">
       <section className="card hero">
         <p className="eyebrow">Frydryck • Ear Training</p>
-        <h1>Jazz Voicing Humming Trainer</h1>
-        <p>Pick voices (3 or 4), choose root + chord type, play it, then hum each target tone.</p>
+        <h1>{t.title}</h1>
+        <p>{t.subtitle}</p>
       </section>
 
       <section className="card trainer">
         <div className="row">
           <label>
-            Tone (12)
+            {t.tone}
             <select value={root} onChange={(e) => setRoot(e.target.value)}>
               {ROOTS.map((r) => (
                 <option key={r} value={r}>{r}</option>
@@ -345,7 +408,7 @@ function App() {
           </label>
 
           <label>
-            Voices
+            {t.voices}
             <select
               value={voices}
               onChange={(e) => {
@@ -354,13 +417,13 @@ function App() {
                 setVoices(Number(e.target.value))
               }}
             >
-              <option value={3}>3 voices</option>
-              <option value={4}>4 voices</option>
+              <option value={3}>{t.voices3}</option>
+              <option value={4}>{t.voices4}</option>
             </select>
           </label>
 
           <label>
-            {voices === 3 ? 'Chord type (3-voice)' : 'Tension / quality (4-voice)'}
+            {voices === 3 ? t.chordType3 : t.chordType4}
             <select value={presetId} onChange={(e) => setPresetId(e.target.value)}>
               {availablePresets.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
@@ -369,34 +432,42 @@ function App() {
           </label>
 
           <label>
-            Playback mode
+            {t.playbackMode}
             <select value={playMode} onChange={(e) => setPlayMode(e.target.value)}>
-              <option value="arp-chord">Arpeggio + Chord</option>
-              <option value="just-chord">Just Chord (2s)</option>
+              <option value="arp-chord">{t.arpChord}</option>
+              <option value="just-chord">{t.justChord}</option>
             </select>
           </label>
 
-          <button className="random" onClick={pickRandom}>🎲 Random</button>
-          <div className="score">Correct: {score}</div>
+          <label>
+            {t.language}
+            <select value={lang} onChange={(e) => setLang(e.target.value)}>
+              <option value="en">{t.english}</option>
+              <option value="es">{t.spanish}</option>
+            </select>
+          </label>
+
+          <button className="random" onClick={pickRandom}>🎲 {t.random}</button>
+          <div className="score">{t.correct}: {score}</div>
         </div>
 
         <div className="actions">
-          <button onClick={playMidiLikeChord} disabled={isPlaying}>{isPlaying ? 'Playing...' : `▶ Play ${chord.name}`}</button>
+          <button onClick={playMidiLikeChord} disabled={isPlaying}>{isPlaying ? t.playing : `▶ ${t.play} ${chord.name}`}</button>
           {!isListening ? (
-            <button className="mic" onClick={startListening}>🎤 Start Mic</button>
+            <button className="mic" onClick={startListening}>🎤 {t.startMic}</button>
           ) : (
-            <button className="mic active" onClick={stopListening}>⏹ Stop Mic</button>
+            <button className="mic active" onClick={stopListening}>⏹ {t.stopMic}</button>
           )}
-          <button className="ghost" onClick={resetCurrent}>Reset</button>
+          <button className="ghost" onClick={resetCurrent}>{t.reset}</button>
         </div>
 
-        <p className="target">Target tones: <strong>{chord.tones.join(' • ')}</strong></p>
-        <p className="rules">Tolerance is ±¼ tone (50 cents). Hum in voicing order from lowest to highest—higher tones count only after all lower tones are correct.</p>
-        <p className="detected">Last detected note: {lastDetected}</p>
+        <p className="target">{t.targetTones}: <strong>{chord.tones.join(' • ')}</strong></p>
+        <p className="rules">{t.rules}</p>
+        <p className="detected">{t.lastDetected}: {lastDetected}</p>
         {micError ? <p className="mic-error">{micError}</p> : null}
 
         {allCorrect ? (
-          <div className="success-banner" role="status" aria-live="polite">🎉 Great job! You hummed all tones correctly.</div>
+          <div className="success-banner" role="status" aria-live="polite">🎉 {t.success}</div>
         ) : null}
 
         <div className="tones">
@@ -405,7 +476,7 @@ function App() {
             return (
               <div key={tone} className={`tone ${ok ? 'ok' : ''}`}>
                 <span>{tone}</span>
-                <small>{ok ? '✓ correct' : 'pending'}</small>
+                <small>{ok ? t.correctMark : t.pending}</small>
               </div>
             )
           })}

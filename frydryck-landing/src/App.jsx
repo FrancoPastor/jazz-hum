@@ -269,6 +269,39 @@ function App() {
     }
   }, [inStudentTraining, studentLevel])
 
+  useEffect(() => {
+    const tryResumeAudio = async () => {
+      const ctx = audioCtxRef.current
+      if (!ctx) return
+
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        try {
+          await ctx.resume()
+        } catch {
+          // Ignore; user gesture may still be required on some devices.
+        }
+      }
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void tryResumeAudio()
+      }
+    }
+
+    const onPageShow = () => {
+      void tryResumeAudio()
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('pageshow', onPageShow)
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [])
+
   const validationTones = useMemo(() => {
     if (inStudentTraining && studentLevel === 'advanced') return chord.tones.slice(1)
     return chord.tones
@@ -276,6 +309,25 @@ function App() {
 
   const score = `${detectedSet.size}/${validationTones.length}`
   const allCorrect = detectedSet.size === validationTones.length
+
+  async function ensureAudioContext() {
+    let ctx = audioCtxRef.current
+
+    if (!ctx || ctx.state === 'closed') {
+      ctx = new AudioContext()
+      audioCtxRef.current = ctx
+    }
+
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      try {
+        await ctx.resume()
+      } catch {
+        // Some mobile browsers may still require an explicit user gesture.
+      }
+    }
+
+    return ctx
+  }
 
   function playSingleTone(ctx, note, start, duration = 0.45) {
     const osc = ctx.createOscillator()
@@ -311,8 +363,7 @@ function App() {
   async function playMidiLikeChord() {
     setIsPlaying(true)
     try {
-      const ctx = audioCtxRef.current ?? new AudioContext()
-      audioCtxRef.current = ctx
+      const ctx = await ensureAudioContext()
 
       if (inStudentTraining && studentLevel === 'advanced') {
         const start = ctx.currentTime + 0.05
@@ -359,8 +410,7 @@ function App() {
       return
     }
 
-    const ctx = audioCtxRef.current ?? new AudioContext()
-    audioCtxRef.current = ctx
+    const ctx = await ensureAudioContext()
 
     const source = ctx.createMediaStreamSource(stream)
     const highpass = ctx.createBiquadFilter()

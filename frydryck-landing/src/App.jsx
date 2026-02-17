@@ -391,6 +391,15 @@ function App() {
         return
       }
 
+      // Prime output route on iOS/Safari after user gesture.
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      gain.gain.value = 0.00001
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start()
+      osc.stop(ctx.currentTime + 0.01)
+
       setAudioUnlockNeeded(false)
     } catch {
       setAudioUnlockNeeded(true)
@@ -457,13 +466,9 @@ function App() {
     }
 
     try {
-      let ctx = await ensureAudioContext()
-
-      // Mobile browsers sometimes keep a context in a bad interrupted state
-      // after app switching. In that case, force a fresh context and retry once.
-      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-        ctx = await recreateAudioContext()
-      }
+      // Most reliable on mobile after tab/app switching: start playback from
+      // a fresh AudioContext created inside this user gesture.
+      const ctx = await recreateAudioContext()
 
       if (!isContextUsable(ctx)) {
         setAudioUnlockNeeded(true)
@@ -474,21 +479,8 @@ function App() {
       setAudioUnlockNeeded(false)
       schedulePlayback(ctx)
     } catch {
-      try {
-        const freshCtx = await recreateAudioContext()
-
-        if (!isContextUsable(freshCtx)) {
-          setAudioUnlockNeeded(true)
-          setIsPlaying(false)
-          return
-        }
-
-        setAudioUnlockNeeded(false)
-        schedulePlayback(freshCtx)
-      } catch {
-        setAudioUnlockNeeded(true)
-        setIsPlaying(false)
-      }
+      setAudioUnlockNeeded(true)
+      setIsPlaying(false)
     }
   }
 

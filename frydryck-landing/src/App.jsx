@@ -293,12 +293,24 @@ function App() {
       void tryResumeAudio()
     }
 
+    const onUserGesture = () => {
+      void tryResumeAudio()
+    }
+
     document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('focus', onUserGesture)
+    window.addEventListener('touchstart', onUserGesture, { passive: true })
+    window.addEventListener('pointerdown', onUserGesture)
+    window.addEventListener('keydown', onUserGesture)
 
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('pageshow', onPageShow)
+      window.removeEventListener('focus', onUserGesture)
+      window.removeEventListener('touchstart', onUserGesture)
+      window.removeEventListener('pointerdown', onUserGesture)
+      window.removeEventListener('keydown', onUserGesture)
     }
   }, [])
 
@@ -323,6 +335,31 @@ function App() {
         await ctx.resume()
       } catch {
         // Some mobile browsers may still require an explicit user gesture.
+      }
+    }
+
+    return ctx
+  }
+
+  async function recreateAudioContext() {
+    const prev = audioCtxRef.current
+
+    if (prev && prev.state !== 'closed') {
+      try {
+        await prev.close()
+      } catch {
+        // Ignore close errors and continue with a fresh context.
+      }
+    }
+
+    const ctx = new AudioContext()
+    audioCtxRef.current = ctx
+
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      try {
+        await ctx.resume()
+      } catch {
+        // User gesture may still be required.
       }
     }
 
@@ -362,9 +399,8 @@ function App() {
 
   async function playMidiLikeChord() {
     setIsPlaying(true)
-    try {
-      const ctx = await ensureAudioContext()
 
+    const schedulePlayback = (ctx) => {
       if (inStudentTraining && studentLevel === 'advanced') {
         const start = ctx.currentTime + 0.05
         playSingleTone(ctx, chord.midiLike[0], start, 2)
@@ -387,8 +423,25 @@ function App() {
 
       playFullChord(ctx, chord.midiLike, time, 1)
       setTimeout(() => setIsPlaying(false), 1200 + chord.midiLike.length * 450)
+    }
+
+    try {
+      let ctx = await ensureAudioContext()
+
+      // Mobile browsers sometimes keep a context in a bad interrupted state
+      // after app switching. In that case, force a fresh context and retry once.
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        ctx = await recreateAudioContext()
+      }
+
+      schedulePlayback(ctx)
     } catch {
-      setIsPlaying(false)
+      try {
+        const freshCtx = await recreateAudioContext()
+        schedulePlayback(freshCtx)
+      } catch {
+        setIsPlaying(false)
+      }
     }
   }
 

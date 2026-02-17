@@ -118,6 +118,10 @@ function buildChord(root, preset) {
   }
 }
 
+function isContextUsable(ctx) {
+  return Boolean(ctx) && ctx.state === 'running'
+}
+
 const I18N = {
   en: {
     title: 'Jazz Voicing Humming Trainer',
@@ -162,6 +166,8 @@ const I18N = {
     backToLevels: 'Back to levels',
     nextChallenge: 'Next challenge',
     studentModeTitle: 'Student Practice',
+    audioUnlockBanner: 'Audio is paused by your browser. Tap to re-enable sound.',
+    audioUnlockButton: 'Tap to re-enable audio',
   },
   es: {
     title: 'Entrenador de Entonación de Voicings Jazz',
@@ -206,6 +212,8 @@ const I18N = {
     backToLevels: 'Volver a niveles',
     nextChallenge: 'Siguiente reto',
     studentModeTitle: 'Práctica de Estudiantes',
+    audioUnlockBanner: 'El audio está en pausa por el navegador. Toca para volver a activarlo.',
+    audioUnlockButton: 'Tocar para reactivar audio',
   },
 }
 
@@ -223,6 +231,7 @@ function App() {
   const [detectedByChord, setDetectedByChord] = useState({})
   const [lastDetected, setLastDetected] = useState('—')
   const [micError, setMicError] = useState('')
+  const [audioUnlockNeeded, setAudioUnlockNeeded] = useState(false)
 
   const audioCtxRef = useRef(null)
   const micRef = useRef({ stream: null, rafId: null, source: null, analyser: null, hp: null, lp: null })
@@ -281,6 +290,8 @@ function App() {
           // Ignore; user gesture may still be required on some devices.
         }
       }
+
+      setAudioUnlockNeeded(!isContextUsable(ctx))
     }
 
     const onVisibilityChange = () => {
@@ -338,6 +349,7 @@ function App() {
       }
     }
 
+    setAudioUnlockNeeded(!isContextUsable(ctx))
     return ctx
   }
 
@@ -363,7 +375,26 @@ function App() {
       }
     }
 
+    setAudioUnlockNeeded(!isContextUsable(ctx))
     return ctx
+  }
+
+  async function unlockAudioByGesture() {
+    try {
+      let ctx = await ensureAudioContext()
+      if (!isContextUsable(ctx)) {
+        ctx = await recreateAudioContext()
+      }
+
+      if (!isContextUsable(ctx)) {
+        setAudioUnlockNeeded(true)
+        return
+      }
+
+      setAudioUnlockNeeded(false)
+    } catch {
+      setAudioUnlockNeeded(true)
+    }
   }
 
   function playSingleTone(ctx, note, start, duration = 0.45) {
@@ -434,12 +465,28 @@ function App() {
         ctx = await recreateAudioContext()
       }
 
+      if (!isContextUsable(ctx)) {
+        setAudioUnlockNeeded(true)
+        setIsPlaying(false)
+        return
+      }
+
+      setAudioUnlockNeeded(false)
       schedulePlayback(ctx)
     } catch {
       try {
         const freshCtx = await recreateAudioContext()
+
+        if (!isContextUsable(freshCtx)) {
+          setAudioUnlockNeeded(true)
+          setIsPlaying(false)
+          return
+        }
+
+        setAudioUnlockNeeded(false)
         schedulePlayback(freshCtx)
       } catch {
+        setAudioUnlockNeeded(true)
         setIsPlaying(false)
       }
     }
@@ -464,6 +511,14 @@ function App() {
     }
 
     const ctx = await ensureAudioContext()
+    if (!isContextUsable(ctx)) {
+      setAudioUnlockNeeded(true)
+      setMicError('Audio is locked by the browser. Tap to re-enable audio first.')
+      stream.getTracks().forEach((t) => t.stop())
+      return
+    }
+
+    setAudioUnlockNeeded(false)
 
     const source = ctx.createMediaStreamSource(stream)
     const highpass = ctx.createBiquadFilter()
@@ -682,6 +737,13 @@ function App() {
           <button className="ghost" onClick={resetCurrent}>{t.reset}</button>
         </div>
 
+        {audioUnlockNeeded ? (
+          <div className="audio-unlock-banner" role="status" aria-live="polite">
+            <span>{t.audioUnlockBanner}</span>
+            <button className="audio-unlock-btn" onClick={unlockAudioByGesture}>{t.audioUnlockButton}</button>
+          </div>
+        ) : null}
+
         <p className="target">{t.targetTones}: <strong>{chord.tones.join(' • ')}</strong></p>
         <p className="rules">{t.rules}</p>
         <p className="detected">{t.lastDetected}: {lastDetected}</p>
@@ -754,6 +816,13 @@ function App() {
               <button className="ghost" onClick={() => { stopListening(); setStudentLevel(null) }}>{t.backToLevels}</button>
               <div className="score">{t.correct}: {score}</div>
             </div>
+
+            {audioUnlockNeeded ? (
+              <div className="audio-unlock-banner" role="status" aria-live="polite">
+                <span>{t.audioUnlockBanner}</span>
+                <button className="audio-unlock-btn" onClick={unlockAudioByGesture}>{t.audioUnlockButton}</button>
+              </div>
+            ) : null}
 
             {allCorrect ? (
               <div className="success-banner" role="status" aria-live="polite">🎉 {t.success}</div>

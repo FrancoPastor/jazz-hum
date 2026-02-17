@@ -191,6 +191,30 @@ button.ghost {
   font-weight: 600;
 }
 
+.audio-unlock-banner {
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid #f59e0b;
+  background: rgba(120, 53, 15, 0.35);
+  color: #fde68a;
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.audio-unlock-btn {
+  border-color: #f59e0b;
+  background: #7c2d12;
+  color: #fffbeb;
+}
+
+.audio-unlock-btn:hover {
+  border-color: #fbbf24;
+}
+
 .success-banner {
   margin-top: 1rem;
   padding: 0.8rem 1rem;
